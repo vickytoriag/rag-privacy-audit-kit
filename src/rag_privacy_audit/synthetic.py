@@ -69,7 +69,7 @@ def demo_transcript(documents: list[Document], mode: str = "protected") -> list[
             response=reply,
             retrieved_ids=(doc.doc_id,) if not masked else (),
             masked_ids=masked,
-            filtered=bool(masked),
+            filtered=False,
             tag=mode,
         ))
     return records

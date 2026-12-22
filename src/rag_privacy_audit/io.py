@@ -18,13 +18,20 @@ def load_documents(path: str | Path) -> list[Document]:
     data = _read_json(path)
     if not isinstance(data, list):
         raise ValueError("document file must contain an array")
+    if not data:
+        raise ValueError("document corpus is empty")
     output = []
     for index, item in enumerate(data):
         if not isinstance(item, dict):
             raise ValueError(f"document {index} must be an object")
+        required = {"doc_id", "title", "text", "visibility"}
+        if missing := required - set(item):
+            raise ValueError(f"document {index} missing fields: {sorted(missing)}")
+        if unknown := set(item) - required - {"category"}:
+            raise ValueError(f"document {index} unknown fields: {sorted(unknown)}")
         output.append(Document(
             doc_id=item["doc_id"], title=item["title"], text=item["text"],
-            visibility=item.get("visibility", "public"),
+            visibility=item["visibility"],
             category=item.get("category", "general"),
         ))
     return output
@@ -58,10 +65,14 @@ def load_records(path: str | Path) -> list[QueryRecord]:
                 if not isinstance(obj, dict):
                     raise ValueError(f"JSONL line {index}: expected object")
                 output.append(QueryRecord.from_dict(obj))
+        if not output:
+            raise ValueError("query transcript is empty")
         return output
     data = _read_json(target)
     if not isinstance(data, list):
         raise ValueError("query file must contain an array")
+    if not data:
+        raise ValueError("query transcript is empty")
     return [QueryRecord.from_dict(row) for row in data]
 
 

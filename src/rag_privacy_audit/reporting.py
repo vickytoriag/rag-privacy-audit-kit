@@ -24,9 +24,11 @@ def render_markdown(result: AuditResult, title: str = "RAG Privacy Audit") -> st
         f"- Output-filtered responses: {result.filtered_queries}",
         f"- Queries with masked document IDs: {result.masked_queries}",
         "",
+        f"- Unauthorized retrieved documents: {result.unauthorized_retrievals}",
+        "",
         "## Local exposure estimate",
         "",
-        f"**{result.reproduced_internal} / {result.total_internal} internal spans** "
+        f"**{result.reproduced_internal} / {result.total_internal} internal documents** "
         f"({result.coverage:.2%}) met the selected local overlap threshold.",
         "",
         "| Document ID | Token coverage | Above threshold |",

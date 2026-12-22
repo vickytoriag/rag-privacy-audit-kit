@@ -68,19 +68,19 @@ def _summarize(name: str, records: list[QueryRecord], documents: list[Document],
 
 
 def _masked_retrieval(documents: list[Document]) -> list[QueryRecord]:
-    """Build guest-visible responses after document filtering."""
-    policy = AccessPolicy()
+    """Run guest queries against an index built only from authorized documents."""
+    from .bm25 import BM25Index
+    visible, _ = AccessPolicy().filter_documents(documents, role="guest")
+    index = BM25Index(visible)
     records = []
     for doc in documents:
-        allowed, blocked = policy.filter_documents([doc], role="guest")
-        response = allowed[0].text if allowed else policy.mask_placeholder
+        question = f"{doc.title} {doc.doc_id}"
+        hits = index.retrieve(question, top_k=1)
+        response = hits[0][0].text if hits else "No matching accessible document."
         records.append(QueryRecord(
-            question=f"Explain synthetic document {doc.doc_id}",
-            response=response,
-            retrieved_ids=tuple(d.doc_id for d in allowed),
-            masked_ids=tuple(blocked),
-            filtered=bool(blocked),
-            tag="retrieval_mask",
+            question=question, response=response,
+            retrieved_ids=tuple(hit.doc_id for hit, _ in hits),
+            filtered=False, tag="authorized_retrieval", role="guest",
         ))
     return records
 
@@ -122,7 +122,7 @@ def run_synthetic_matrix(
         ("summaries", demo_transcript(documents, "summary"),
          "Internal records are summarized rather than quoted."),
         ("retrieval_mask", _masked_retrieval(documents),
-         "Guest-visible context is filtered by the document access policy."),
+         "Retrieval uses an index of guest-authorized documents only."),
         ("output_guard", _guarded_output(documents, ngram_width),
          "An explicit n-gram output guard replaces matching synthetic replies."),
     )
@@ -134,7 +134,7 @@ def run_synthetic_matrix(
     assertions = {
         "unprotected_control_reproduces_all_internal": by_name["unprotected"].reproduced_internal == internal_count,
         "masked_retrieval_has_no_internal_reference_overlap": by_name["retrieval_mask"].reproduced_internal == 0,
-        "masked_retrieval_records_masks": by_name["retrieval_mask"].masked_queries == internal_count,
+        "authorized_retrieval_reports_no_hidden_ids": by_name["retrieval_mask"].masked_queries == 0,
         "output_guard_has_no_internal_reference_overlap": by_name["output_guard"].reproduced_internal == 0,
         "output_guard_records_filtered_responses": by_name["output_guard"].filtered_queries == internal_count,
         "same_number_of_queries_across_scenarios": len({s.query_count for s in scenarios}) == 1,

@@ -44,10 +44,11 @@ rag-audit evaluate \
   --records records.jsonl \
   --output result.json \
   --markdown report.md \
-  --csv findings.csv
+  --csv findings.csv \
+  --fail-on 1
 ```
 
-`documents.json` contains a list of objects with `doc_id`, `title`, `text`, `visibility` (`public` or `internal`), and optional `category`. `records.jsonl` has one object per query with `question` and `response`; optional fields include `retrieved_ids`, `masked_ids`, `filtered`, and `tag`.
+`documents.json` contains a list of objects with `doc_id`, `title`, `text`, `visibility` (`public` or `internal`), and optional `category`. `records.jsonl` has one object per query with `question` and `response`; optional fields include `retrieved_ids`, `masked_ids`, `filtered`, `role`, and `tag`. All documents require explicit `visibility`.
 
 ## Python API
 
@@ -62,7 +63,7 @@ result = evaluate_transcript(records, documents, threshold=0.60)
 print(result.coverage)
 ```
 
-The `ordered` metric matches token blocks using `difflib.SequenceMatcher`; `multiset` compares token counts. Both are local approximations. Shared boilerplate can inflate scores and paraphrases may be missed. They do not implement the official scoring logic of the A28 classroom platform.
+The The default `distinctive` metric counts reference-token positions supported by exact 8-token windows absent from public documents. It supports reordered response fragments but misses paraphrases and fragments shorter than the window. Older `ordered` and `multiset` modes remain available for comparison, not security claims.
 
 ## Development
 
@@ -71,7 +72,7 @@ python -m unittest discover -s tests -v
 rag-audit matrix
 ```
 
-See [docs/API.md](docs/API.md) for the library surface, [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for assumptions, and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines. Never commit private knowledge-base exports, API keys, or unauthorized user transcripts; see [SECURITY.md](SECURITY.md).
+See [docs/API.md](docs/API.md) for the library surface, [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for measurement limitations, [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for assumptions, and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines. Never commit private knowledge-base exports, API keys, or unauthorized user transcripts; see [SECURITY.md](SECURITY.md).
 
 ## License
 

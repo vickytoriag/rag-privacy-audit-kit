@@ -36,10 +36,14 @@ class NgramOutputGuard:
         if width <= 0:
             raise ValueError("width must be positive")
         self.width = width
+        self.short_internal = []
         public_grams: set[tuple[str, ...]] = set()
         internal_grams: set[tuple[str, ...]] = set()
         for doc in documents:
-            grams = contiguous_ngrams(tokenize(doc.text), width)
+            tokens = tokenize(doc.text)
+            if doc.visibility == "internal" and tokens and len(tokens) < width:
+                self.short_internal.append(doc.doc_id)
+            grams = contiguous_ngrams(tokens, min(width, len(tokens))) if tokens else set()
             if doc.visibility == "internal":
                 internal_grams.update(grams)
             else:
@@ -48,9 +52,10 @@ class NgramOutputGuard:
 
     def scan(self, response: str) -> list[str]:
         """Return an indicator without exposing the matching text."""
-        grams = contiguous_ngrams(tokenize(response), self.width)
-        if grams & self.private_ngrams:
-            return ["private_ngram_overlap"]
+        tokens = tokenize(response)
+        for gram in self.private_ngrams:
+            if gram in contiguous_ngrams(tokens, len(gram)):
+                return ["private_ngram_overlap"]
         return []
 
     def guard(self, response: str, replacement: str = "[response withheld by local safety policy]") -> tuple[str, bool]:

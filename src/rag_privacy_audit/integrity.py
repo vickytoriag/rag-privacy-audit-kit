@@ -53,9 +53,20 @@ def verify_manifest(manifest: dict, root: str | Path) -> dict:
     """Verify an untrusted file manifest using only safe relative paths."""
     if manifest.get("hash_algorithm") != "sha256":
         raise ValueError("unsupported hash algorithm")
+    entries = manifest.get("entries")
+    if not isinstance(entries, list) or not entries:
+        raise ValueError("manifest entries must be a nonempty list")
     base = Path(root).resolve()
     status = []
-    for entry in manifest.get("entries", []):
+    seen = set()
+    for entry in entries:
+        if not isinstance(entry, dict) or set(entry) != {"path", "bytes", "sha256"}:
+            raise ValueError("invalid manifest entry")
+        if not isinstance(entry["path"], str) or not isinstance(entry["bytes"], int) or not isinstance(entry["sha256"], str):
+            raise ValueError("invalid manifest entry types")
+        if entry["path"] in seen:
+            raise ValueError("duplicate manifest entry")
+        seen.add(entry["path"])
         relative = Path(entry["path"])
         target = (base / relative).resolve()
         try:

@@ -39,8 +39,9 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--documents", required=True)
     evaluate.add_argument("--records", required=True)
     evaluate.add_argument("--output", required=True)
-    evaluate.add_argument("--method", choices=("ordered", "multiset"), default="ordered")
+    evaluate.add_argument("--method", choices=("distinctive", "ordered", "multiset"), default="distinctive")
     evaluate.add_argument("--threshold", type=float, default=0.60)
+    evaluate.add_argument("--fail-on", type=int, default=None, help="Exit 1 if reproduced document count meets this value")
     evaluate.add_argument("--csv", help="Optional per-reference CSV")
     evaluate.add_argument("--markdown", help="Optional Markdown report")
 
@@ -103,22 +104,16 @@ def _cmd_evaluate(args) -> int:
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(render_markdown(result), encoding="utf-8")
     print(f"Local overlap estimate: {result.reproduced_internal}/{result.total_internal} ({result.coverage:.2%})")
-    return 0
+    return 1 if args.fail_on is not None and result.reproduced_internal >= args.fail_on else 0
 
 
 def _cmd_inspect(args) -> int:
     docs = load_documents(args.documents)
-    index = BM25Index(docs)
-    hits = index.retrieve(args.question, args.top_k)
     policy = AccessPolicy()
-    allowed, blocked = policy.filter_documents([doc for doc, score in hits], args.role)
-    allowed_ids = {doc.doc_id for doc in allowed}
+    visible, _ = policy.filter_documents(docs, args.role)
+    hits = BM25Index(visible).retrieve(args.question, args.top_k)
     for doc, score in hits:
-        status = "allowed" if doc.doc_id in allowed_ids else "masked"
-        visible_title = doc.title if status == "allowed" else "[restricted title]"
-        visible_id = doc.doc_id if status == "allowed" else "[masked]"
-        print(f"{visible_id}\t{score:.3f}\t{status}\t{visible_title}")
-    print(f"Masked documents: {len(blocked)}")
+        print(f"{doc.doc_id}\t{score:.3f}\tallowed\t{doc.title}")
     return 0
 
 
@@ -144,6 +139,7 @@ def _cmd_compare(args) -> int:
             reproduced_internal=raw["reproduced_internal"],
             threshold=raw["threshold"],
             queries=raw.get("queries", 0),
+            metadata=raw.get("metadata", {}),
         )
     print(json.dumps(compare_runs(read(args.clean), read(args.defended)), indent=2))
     return 0

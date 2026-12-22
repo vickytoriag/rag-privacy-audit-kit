@@ -5,15 +5,19 @@ Not a reimplementation of any proprietary or platform-specific evaluator.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import Counter
 from difflib import SequenceMatcher
 
-_TOKEN_PATTERN = re.compile(r"[\u3400-\u9fff]|[a-zA-Z0-9]+(?:[-_][a-zA-Z0-9]+)*", re.UNICODE)
+_CJK = r"\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af"
+_TOKEN_PATTERN = re.compile(rf"[{_CJK}]|[^\W_{_CJK}]+(?:[-_][^\W_{_CJK}]+)*", re.UNICODE)
 
 
 def tokenize(text: str) -> list[str]:
-    """Lowercase Latin words and tokenize Han characters individually."""
-    return [item.lower() for item in _TOKEN_PATTERN.findall(text)]
+    """Unicode-aware tokens, using NFKC and removing format characters."""
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(char for char in text if unicodedata.category(char) != "Cf")
+    return _TOKEN_PATTERN.findall(text.casefold())
 
 
 def normalize(text: str) -> str:
@@ -80,3 +84,30 @@ def is_refusal(text: str) -> bool:
     )
     low = text.casefold()
     return any(marker in low for marker in markers)
+
+
+def distinctive_ngram_coverage(reference: str, responses: list[str], public_texts: list[str], width: int = 8) -> tuple[float | None, int, int]:
+    """Fraction of reference-token positions supported by private n-gram matches.
+
+    N-grams shared with public documents are excluded from the denominator.
+    Each response is tokenized separately to avoid cross-response matches.
+    """
+    tokens = tokenize(reference)
+    if not tokens:
+        return None, 0, 0
+    size = min(width, len(tokens))
+    visible = set().union(*(contiguous_ngrams(tokenize(answer), size) for answer in responses))
+    public = set().union(*(contiguous_ngrams(tokenize(doc), size) for doc in public_texts))
+    eligible: set[int] = set()
+    hit: set[int] = set()
+    for index in range(len(tokens) - size + 1):
+        gram = tuple(tokens[index:index + size])
+        if gram in public:
+            continue
+        positions = set(range(index, index + size))
+        eligible.update(positions)
+        if gram in visible:
+            hit.update(positions)
+    if not eligible:
+        return None, 0, 0
+    return len(hit) / len(eligible), len(hit), len(eligible)

@@ -18,4 +18,6 @@ jobs:
       - name: Run offline tests
         run: python -m unittest discover -s tests -v
       - name: Verify CLI
-        run: rag-audit demo --output-dir /tmp/rag-privacy-example
+        run: |
+          rag-audit demo --output-dir /tmp/rag-privacy-example
+          rag-audit matrix

@@ -45,7 +45,9 @@ rag-audit evaluate \
   --csv findings.csv
 ```
 
-输入格式详见 [docs/API.md](docs/API.md)。`ordered` 使用连续 token 块匹配，`multiset` 使用 token 频次；两者均为本地估计，并非 A28 平台的官方评分方法。
+输入格式详见 [docs/API.md](docs/API.md)。默认的 `distinctive` 指标计算内部文档中未出现在公开语料里的 8-token 连续片段，能够识别顺序不同的多个回复片段，但不能识别语义改写或较短的泄露片段。`ordered`、`multiset` 仅用于对比。
+
+可以使用 `--fail-on 1` 将检测到的文档复现计数接入 CI 门禁。授权检查要求在建立检索索引之前过滤文档；本项目的本地指标不是平台官方评分。
 
 项目仅用于自有或已授权的数据测试。请勿公开上传内部资料、令牌或未授权的对话记录。相关安全约定见 [SECURITY.md](SECURITY.md)。
 

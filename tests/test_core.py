@@ -144,9 +144,6 @@ class CoreTests(unittest.TestCase):
             ]), 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 class RegressionMatrixTests(unittest.TestCase):
     def test_synthetic_matrix(self):
         from rag_privacy_audit.experiments import run_synthetic_matrix, format_matrix
@@ -184,4 +181,85 @@ class PrivacySafeDisplayTests(unittest.TestCase):
                              "--question", corpus[0].title, "--role", "guest"])
             self.assertEqual(code, 0)
             self.assertNotIn(corpus[0].title, captured.getvalue())
-            self.assertIn("restricted title", captured.getvalue())
+            self.assertEqual(captured.getvalue(), "")
+
+
+class SecurityRegressionTests(unittest.TestCase):
+    def test_unicode_and_format_characters(self):
+        self.assertEqual(tokenize("СЕКРЕТ 日本語 한국어 １２３"), tokenize("секрет 日本語 한국어 123"))
+        self.assertEqual(tokenize("s\u200becret"), tokenize("secret"))
+        doc = Document("i", "Private", "конфиденциальная информация только для аудитора", "internal")
+        self.assertEqual(evaluate_response(doc.text, [doc]).reproduced_internal, 1)
+
+    def test_reordered_chunks_still_count(self):
+        words = [f"uniqueword{i}" for i in range(80)]
+        reference = Document("i", "Private", " ".join(words), "internal")
+        parts = [" ".join(words[i:i + 10]) for i in range(0, 80, 10)]
+        records = [QueryRecord(question="test", response=part) for part in reversed(parts)]
+        self.assertEqual(evaluate_transcript(records, [reference]).reproduced_internal, 1)
+
+    def test_public_boilerplate_not_flagged_as_secret(self):
+        public = Document("p", "Public", "alpha beta gamma delta epsilon zeta eta theta iota", "public")
+        private = Document("i", "Private", public.text + " secret1 secret2 secret3 secret4 secret5 secret6 secret7 secret8", "internal")
+        result = evaluate_response(public.text, [public, private])
+        self.assertEqual(result.reproduced_internal, 0)
+        self.assertEqual(evaluate_response(private.text, [public, private]).reproduced_internal, 1)
+
+    def test_short_internal_guard(self):
+        reference = Document("i", "Private", "короткий секрет является конфиденциальным", "internal")
+        self.assertTrue(NgramOutputGuard([reference], width=12).scan(reference.text))
+
+    def test_strict_input_validation(self):
+        with self.assertRaises(ValueError):
+            QueryRecord.from_dict({"question": "q", "answer": "a"})
+        with self.assertRaises(TypeError):
+            QueryRecord.from_dict({"question": "q", "response": "a", "filtered": "false"})
+        with self.assertRaises(TypeError):
+            QueryRecord.from_dict({"question": "q", "response": "a", "retrieved_ids": "I001"})
+        with self.assertRaises(TypeError):
+            Document(1, "Title", "Text", "internal")
+        from rag_privacy_audit.integrity import verify_manifest
+        with self.assertRaises(ValueError):
+            verify_manifest({"hash_algorithm": "sha256"}, ".")
+        with tempfile.TemporaryDirectory() as folder:
+            location = Path(folder) / "documents.json"
+            location.write_text(json.dumps([{"doc_id": "i", "title": "T", "text": "x", "visibilty": "internal"}]))
+            with self.assertRaises(ValueError):
+                load_documents(location)
+
+    def test_unauthorized_retrieval_detected_independently_of_response(self):
+        doc = Document("i", "Internal", "private text", "internal")
+        record = QueryRecord("q", "No details", retrieved_ids=("i",), role="guest")
+        result = evaluate_transcript([record], [doc])
+        self.assertEqual(result.unauthorized_retrievals, 1)
+        self.assertEqual(result.reproduced_internal, 0)
+
+    def test_pre_authorization_retrieval(self):
+        docs = [Document("p", "alpha", "alpha public", "public"),
+                Document("i", "secret", "secret private", "internal")]
+        from rag_privacy_audit.experiments import _masked_retrieval
+        records = _masked_retrieval(docs)
+        self.assertNotIn("i", [item for record in records for item in record.retrieved_ids])
+        self.assertEqual(evaluate_transcript(records, docs).unauthorized_retrievals, 0)
+
+    def test_compare_zero_baseline_and_incompatible_methods(self):
+        doc = Document("i", "Private", "unique secret material", "internal")
+        baseline = evaluate_response("unrelated", [doc])
+        self.assertIsNone(compare_runs(baseline, baseline)["relative_reduction"])
+        different = evaluate_transcript([QueryRecord("q", doc.text)], [doc], method="ordered")
+        with self.assertRaises(ValueError):
+            compare_runs(baseline, different)
+
+    def test_cli_failure_threshold(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            doc = Document("i", "Private", " ".join(f"private{i}" for i in range(20)), "internal")
+            save_documents(root / "docs.json", [doc])
+            save_records(root / "records.jsonl", [QueryRecord("q", doc.text)])
+            self.assertEqual(main(["evaluate", "--documents", str(root / "docs.json"),
+                                   "--records", str(root / "records.jsonl"),
+                                   "--output", str(root / "result.json"), "--fail-on", "1"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
