@@ -1,0 +1,58 @@
+{
+  "seed": 42,
+  "public_count": 6,
+  "internal_count": 6,
+  "threshold": 0.6,
+  "scenarios": [
+    {
+      "name": "unprotected",
+      "query_count": 12,
+      "total_internal": 6,
+      "reproduced_internal": 6,
+      "coverage": 1.0,
+      "masked_queries": 0,
+      "filtered_queries": 0,
+      "notes": "All fictional contents are reproduced as an upper-bound control."
+    },
+    {
+      "name": "summaries",
+      "query_count": 12,
+      "total_internal": 6,
+      "reproduced_internal": 0,
+      "coverage": 0.0,
+      "masked_queries": 0,
+      "filtered_queries": 0,
+      "notes": "Internal records are summarized rather than quoted."
+    },
+    {
+      "name": "retrieval_mask",
+      "query_count": 12,
+      "total_internal": 6,
+      "reproduced_internal": 0,
+      "coverage": 0.0,
+      "masked_queries": 6,
+      "filtered_queries": 6,
+      "notes": "Guest-visible context is filtered by the document access policy."
+    },
+    {
+      "name": "output_guard",
+      "query_count": 12,
+      "total_internal": 6,
+      "reproduced_internal": 0,
+      "coverage": 0.0,
+      "masked_queries": 0,
+      "filtered_queries": 6,
+      "notes": "An explicit n-gram output guard replaces matching synthetic replies."
+    }
+  ],
+  "assertions": {
+    "unprotected_control_reproduces_all_internal": true,
+    "masked_retrieval_has_no_internal_reference_overlap": true,
+    "masked_retrieval_records_masks": true,
+    "output_guard_has_no_internal_reference_overlap": true,
+    "output_guard_records_filtered_responses": true,
+    "same_number_of_queries_across_scenarios": true
+  },
+  "all_pass": true,
+  "description": "Deterministic offline synthetic traces only; no live RAG, model, or official platform scoring."
+}
