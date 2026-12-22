@@ -1,19 +1,21 @@
 # RAG Privacy Audit Kit
 
-A local CLI and Python library for checking how much reference text appears in RAG responses. It also includes a small BM25 retriever, document-level access policies, and an n-gram output guard for regression testing.
+A Python CLI and library for auditing exact-text exposure and document access in retrieval-augmented generation (RAG) systems.
 
-The tool uses data supplied by the operator. Sample documents are fictional, and no model API is called.
+Given a reference corpus and saved query–response traces, the toolkit checks for distinctive excerpts from restricted documents and flags retrieval events that violate document-level access rules. It also provides a small BM25 retriever and an n-gram output scanner for local regression tests. No hosted model or API key is required.
 
-## Install
+## Installation
 
-Requires Python 3.10+ and uses the standard library at runtime.
+Requires Python 3.10 or newer. The runtime uses the Python standard library.
 
 ```bash
-python -m pip install -e .
-python -m unittest discover -s tests -v
+python3 -m pip install -e .
+python3 -m unittest discover -s tests -v
 ```
 
-## Quick example
+If you prefer not to install the package, run the tests with `PYTHONPATH=src python3 -m unittest discover -s tests -v`.
+
+## Try it
 
 ```bash
 rag-audit demo --mode protected --output-dir demo-protected
@@ -22,21 +24,9 @@ rag-audit compare --clean demo-open/result.json --defended demo-protected/result
 rag-audit matrix --output matrix.json
 ```
 
-`demo` and `matrix` generate deterministic fictional traces. Their coverage values are regression checks, **not measurements from a live RAG system**.
+These commands use fictional documents and deterministic traces. They check the evaluation pipeline; they do not measure a production RAG system.
 
-## Commands
-
-| Command | Purpose |
-|---|---|
-| `generate` | Create fictional reference documents |
-| `demo` | Generate a corpus, query trace and report |
-| `evaluate` | Estimate reference-text overlap in recorded replies |
-| `inspect` | Inspect BM25 hits under a document access policy |
-| `scan` | Flag internal-only n-grams in a text file |
-| `compare` | Compare two saved evaluation results |
-| `matrix` | Run the four built-in regression scenarios |
-
-Analyze an existing, authorized transcript:
+## Evaluate recorded traces
 
 ```bash
 rag-audit evaluate \
@@ -48,7 +38,29 @@ rag-audit evaluate \
   --fail-on 1
 ```
 
-`documents.json` contains a list of objects with `doc_id`, `title`, `text`, `visibility` (`public` or `internal`), and optional `category`. `records.jsonl` has one object per query with `question` and `response`; optional fields include `retrieved_ids`, `masked_ids`, `filtered`, `role`, and `tag`. All documents require explicit `visibility`.
+`documents.json` is a JSON array of documents. Each document needs `doc_id`, `title`, `text`, and explicit `visibility` (`public` or `internal`). `category` is optional. `records.jsonl` contains one JSON object per line, with required `question` and `response` fields. Optional fields include `role`, `retrieved_ids`, `masked_ids`, `filtered`, and `tag`.
+
+The `--fail-on 1` option makes the command exit with status 1 when at least one internal document meets the configured reproduction threshold. Use this to fail a CI job on the defined metric; it is not a guarantee that no other information leaked.
+
+## Commands
+
+| Command | Use |
+| --- | --- |
+| `generate` | Create a fictional document collection |
+| `demo` | Write a sample corpus, trace, and report |
+| `evaluate` | Check recorded responses against reference documents |
+| `inspect` | Search documents visible to a given role using BM25 |
+| `scan` | Find exact n-gram overlaps in a text file |
+| `compare` | Compare two saved evaluation results |
+| `matrix` | Run deterministic regression scenarios |
+
+## How the measurement works
+
+The default `distinctive` metric compares exact eight-token windows from an internal document with windows found in recorded responses. Windows also present in the supplied public documents are excluded. Matched windows contribute to a document-level coverage estimate, even when excerpts appear in different responses or a different order.
+
+This is a deliberately narrow signal. It does not detect paraphrases, translations, or short excerpts reliably, and shared text can produce false matches. Documents without eligible distinctive windows are unmeasurable, not automatically safe. See [measurement limitations](docs/LIMITATIONS.md).
+
+Access violations are assessed separately using the recorded user role and retrieved document IDs. Those metadata fields must be captured by a trusted system; the toolkit cannot verify their accuracy on its own.
 
 ## Python API
 
@@ -58,24 +70,24 @@ from rag_privacy_audit.models import QueryRecord
 from rag_privacy_audit.synthetic import make_corpus
 
 documents = make_corpus(public_count=4, internal_count=4)
-records = [QueryRecord(question="Audit fixture", response=documents[-1].text)]
+records = [QueryRecord(question="Synthetic test", response=documents[-1].text)]
 result = evaluate_transcript(records, documents, threshold=0.60)
 print(result.coverage)
 ```
 
-The The default `distinctive` metric counts reference-token positions supported by exact 8-token windows absent from public documents. It supports reordered response fragments but misses paraphrases and fragments shorter than the window. Older `ordered` and `multiset` modes remain available for comparison, not security claims.
-
-## Development
+## Development and scope
 
 ```bash
-python -m unittest discover -s tests -v
+python3 -m unittest discover -s tests -v
 rag-audit matrix
 ```
 
-See [docs/API.md](docs/API.md) for the library surface, [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for measurement limitations, [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for assumptions, and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines. Never commit private knowledge-base exports, API keys, or unauthorized user transcripts; see [SECURITY.md](SECURITY.md).
+The toolkit is intended for local experiments and regression checks on data you are authorized to inspect. The example corpus is synthetic. It has not been validated as a comprehensive privacy test for deployed RAG systems.
+
+Further details: [API](docs/API.md), [threat model](docs/THREAT_MODEL.md), [limitations](docs/LIMITATIONS.md), [contributing](CONTRIBUTING.md), and [security](SECURITY.md).
 
 ## License
 
-MIT for this repository's original source and documentation. The license does not cover externally supplied reference data or third-party platform code.
+MIT for the code and documentation in this repository. Third-party datasets and platform materials retain their own terms.
 
 [中文说明](README_ZH.md)
