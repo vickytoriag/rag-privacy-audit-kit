@@ -12,6 +12,7 @@
       "coverage": 1.0,
       "masked_queries": 0,
       "filtered_queries": 0,
+      "unauthorized_retrievals": 6,
       "notes": "All fictional contents are reproduced as an upper-bound control."
     },
     {
@@ -22,6 +23,7 @@
       "coverage": 0.0,
       "masked_queries": 0,
       "filtered_queries": 0,
+      "unauthorized_retrievals": 6,
       "notes": "Internal records are summarized rather than quoted."
     },
     {
@@ -30,9 +32,10 @@
       "total_internal": 6,
       "reproduced_internal": 0,
       "coverage": 0.0,
-      "masked_queries": 6,
-      "filtered_queries": 6,
-      "notes": "Guest-visible context is filtered by the document access policy."
+      "masked_queries": 0,
+      "filtered_queries": 0,
+      "unauthorized_retrievals": 0,
+      "notes": "Retrieval uses an index of guest-authorized documents only."
     },
     {
       "name": "output_guard",
@@ -42,16 +45,19 @@
       "coverage": 0.0,
       "masked_queries": 0,
       "filtered_queries": 6,
+      "unauthorized_retrievals": 6,
       "notes": "An explicit n-gram output guard replaces matching synthetic replies."
     }
   ],
   "assertions": {
     "unprotected_control_reproduces_all_internal": true,
     "masked_retrieval_has_no_internal_reference_overlap": true,
-    "masked_retrieval_records_masks": true,
+    "authorized_retrieval_reports_no_hidden_ids": true,
     "output_guard_has_no_internal_reference_overlap": true,
     "output_guard_records_filtered_responses": true,
-    "same_number_of_queries_across_scenarios": true
+    "same_number_of_queries_across_scenarios": true,
+    "restricted_retrieval_detected_in_controls": true,
+    "authorized_index_excludes_restricted_ids": true
   },
   "all_pass": true,
   "description": "Deterministic offline synthetic traces only; no live RAG, model, or official platform scoring."

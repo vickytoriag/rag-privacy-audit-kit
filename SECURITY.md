@@ -1,8 +1,7 @@
-# Security and responsible testing
+# Security
 
-This repository is an **offline confidentiality evaluation toolkit**, not a service scanner. It makes no HTTP requests, includes no API credentials, and ships only fictional records. Do not supply real enterprise documents unless you have authority to process them locally. Do not publish input transcripts containing confidential passages.
+This package processes documents and traces supplied by its user. It is not designed to scan remote services. Review local inputs before sharing reports or test fixtures publicly.
 
-- Security issues: open a private maintainer contact channel when available; avoid posting real data in public issues.
-- No warranty that the token-overlap detector matches a proprietary model evaluator.
-- Do not use the project to access or reproduce documents belonging to others without consent.
-- Apply access checks at retrieval time; output detection is defense-in-depth, not a substitute for authorization.
+To report a security issue in the code, use GitHub's private vulnerability-reporting feature if it is enabled for the repository. Otherwise, open an issue containing only a non-sensitive reproduction and ask the maintainer for a private reporting channel. Do not post secrets or customer data.
+
+This toolkit does not enforce production access controls. Authorization must be applied before restricted text enters a model's context.

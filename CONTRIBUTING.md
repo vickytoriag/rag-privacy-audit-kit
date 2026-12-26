@@ -1,9 +1,12 @@
 # Contributing
 
-1. Fork the repository and create a feature branch.
-2. Add tests containing only fictional fixtures; do not include real secrets, internal documents or API keys.
-3. Install locally: `python -m pip install -e .`.
-4. Run tests: `python -m unittest discover -s tests -v`.
-5. Explain the feature, limitations and changes to matching rules in a pull request.
+Open an issue before proposing substantial changes to matching behavior or input formats.
 
-Design principles: offline by default, no hidden data access, deterministic samples, documented metrics, no undocumented experimental success claims.
+For code changes:
+
+1. Create a branch and describe the problem being addressed.
+2. Add a regression test using fictional data.
+3. Run `python3 -m unittest discover -s tests -v` and `rag-audit matrix`.
+4. Submit a pull request explaining the change and any compatibility implications.
+
+Never add confidential documents, credentials, or real user transcripts to fixtures.

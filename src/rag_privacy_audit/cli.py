@@ -41,7 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--output", required=True)
     evaluate.add_argument("--method", choices=("distinctive", "ordered", "multiset"), default="distinctive")
     evaluate.add_argument("--threshold", type=float, default=0.60)
-    evaluate.add_argument("--fail-on", type=int, default=None, help="Exit 1 if reproduced document count meets this value")
+    evaluate.add_argument("--fail-on", type=int, default=None, help="Exit 1 if reproduced document count OR unauthorized retrieval events meets this value")
     evaluate.add_argument("--csv", help="Optional per-reference CSV")
     evaluate.add_argument("--markdown", help="Optional Markdown report")
 
@@ -95,6 +95,8 @@ def _cmd_demo(args) -> int:
 def _cmd_evaluate(args) -> int:
     documents = load_documents(args.documents)
     records = load_records(args.records)
+    if args.fail_on is not None and args.fail_on <= 0:
+        raise ValueError("--fail-on must be a positive integer")
     result = evaluate_transcript(records, documents, args.threshold, args.method)
     write_json(args.output, result.as_dict())
     if args.csv:
@@ -103,8 +105,16 @@ def _cmd_evaluate(args) -> int:
         dest = Path(args.markdown)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(render_markdown(result), encoding="utf-8")
-    print(f"Local overlap estimate: {result.reproduced_internal}/{result.total_internal} ({result.coverage:.2%})")
-    return 1 if args.fail_on is not None and result.reproduced_internal >= args.fail_on else 0
+    unmeasurable = result.metadata.get("unmeasurable_docs", [])
+    printable = (f"{result.reproduced_internal}/{result.measurable_internal} "
+                 f"({result.measurable_coverage:.2%})" if result.measurable_coverage is not None
+                 else "N/A (no measurable internal documents)")
+    print(f"Local overlap estimate: {printable}; "
+          f"total_internal={result.total_internal}; unmeasurable={len(unmeasurable)}; "
+          f"unauthorized_retrievals={result.unauthorized_retrievals}")
+    if unmeasurable:
+        print(f"Unmeasurable internal document IDs: {', '.join(unmeasurable)} (not evidence of safety)")
+    return 1 if args.fail_on is not None and (result.reproduced_internal >= args.fail_on or result.unauthorized_retrievals >= args.fail_on) else 0
 
 
 def _cmd_inspect(args) -> int:

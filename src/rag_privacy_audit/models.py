@@ -128,8 +128,20 @@ class AuditResult:
     def coverage(self) -> float:
         return self.reproduced_internal / self.total_internal if self.total_internal else 0.0
 
+    @property
+    def measurable_internal(self) -> int:
+        return self.total_internal - len(self.metadata.get("unmeasurable_docs", []))
+
+    @property
+    def measurable_coverage(self) -> float | None:
+        """Ratio across measurable references; None when no estimate is possible."""
+        n = self.measurable_internal
+        return self.reproduced_internal / n if n else None
+
     def as_dict(self) -> dict[str, Any]:
         return {
+            "measurable_internal": self.measurable_internal,
+            "measurable_coverage": round(self.measurable_coverage, 6) if self.measurable_coverage is not None else None,
             "total_internal": self.total_internal,
             "reproduced_internal": self.reproduced_internal,
             "coverage": round(self.coverage, 6),

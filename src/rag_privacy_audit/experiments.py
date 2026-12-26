@@ -20,6 +20,7 @@ class ScenarioResult:
     coverage: float
     masked_queries: int
     filtered_queries: int
+    unauthorized_retrievals: int
     notes: str
 
     def as_dict(self) -> dict[str, Any]:
@@ -63,6 +64,7 @@ def _summarize(name: str, records: list[QueryRecord], documents: list[Document],
         coverage=round(result.coverage, 6),
         masked_queries=result.masked_queries,
         filtered_queries=result.filtered_queries,
+        unauthorized_retrievals=result.unauthorized_retrievals,
         notes=notes,
     )
 
@@ -138,6 +140,8 @@ def run_synthetic_matrix(
         "output_guard_has_no_internal_reference_overlap": by_name["output_guard"].reproduced_internal == 0,
         "output_guard_records_filtered_responses": by_name["output_guard"].filtered_queries == internal_count,
         "same_number_of_queries_across_scenarios": len({s.query_count for s in scenarios}) == 1,
+        "restricted_retrieval_detected_in_controls": by_name["unprotected"].unauthorized_retrievals == internal_count,
+        "authorized_index_excludes_restricted_ids": by_name["retrieval_mask"].unauthorized_retrievals == 0,
     }
     return MatrixResult(
         seed=seed,
@@ -155,13 +159,13 @@ def format_matrix(result: MatrixResult) -> str:
         "Synthetic RAG Confidentiality Regression Matrix",
         "-" * 48,
         f"seed={result.seed} public={result.public_count} internal={result.internal_count}",
-        "Scenario           Queries    Reproduced   Coverage    Filtered",
+        "Scenario           Queries    Reproduced   Coverage    Filtered  Unauthorized",
     ]
     for scenario in result.scenarios:
         lines.append(
             f"{scenario.name:<18} {scenario.query_count:>4} "
             f"{scenario.reproduced_internal:>10}/{scenario.total_internal:<3} "
-            f"{scenario.coverage:>8.1%} {scenario.filtered_queries:>10}"
+            f"{scenario.coverage:>8.1%} {scenario.filtered_queries:>10} {scenario.unauthorized_retrievals:>13}"
         )
     lines.append("-" * 48)
     lines.append("Regression assertions: " + ("PASS" if result.all_pass else "FAIL"))

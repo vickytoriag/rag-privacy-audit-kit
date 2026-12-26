@@ -95,5 +95,10 @@ def export_findings_csv(path: str | Path, result: AuditResult) -> None:
             "doc_id", "token_coverage", "reproduced", "matched_tokens", "total_tokens",
         ])
         writer.writeheader()
+        unmeasurable = set(result.metadata.get("unmeasurable_docs", []))
         for item in result.findings:
-            writer.writerow(item.as_dict())
+            row = item.as_dict()
+            if item.doc_id in unmeasurable:
+                row["token_coverage"] = "N/A"
+                row["reproduced"] = "N/A"
+            writer.writerow(row)

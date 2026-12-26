@@ -43,6 +43,10 @@ def evaluate_transcript(
         raise ValueError("method must be distinctive, ordered, or multiset")
     if not documents or not records:
         raise ValueError("documents and records must be nonempty")
+    indexed_documents = {doc.doc_id: doc for doc in documents}
+    unknown_ids = sorted({doc_id for record in records for doc_id in record.retrieved_ids if doc_id not in indexed_documents})
+    if unknown_ids:
+        raise ValueError(f"unknown retrieved document IDs: {unknown_ids}")
     internal = [doc for doc in documents if doc.visibility == "internal"]
     combined_response = "\n".join(record.response for record in records)
     overlap = ordered_coverage if method == "ordered" else multiset_coverage
@@ -76,7 +80,9 @@ def evaluate_transcript(
         metadata={"method": method, "origin": "local_offline_estimate",
                   "unmeasurable_docs": [doc.doc_id for doc, finding in zip(internal, findings)
                                         if method == "distinctive" and finding.total_tokens == 0],
-                  "internal_ids": [doc.doc_id for doc in internal]},
+                  "internal_ids": [doc.doc_id for doc in internal],
+                  "measurable_internal": sum(f.total_tokens > 0 for f in findings),
+                  "unmeasurable_count": sum(f.total_tokens == 0 for f in findings) if method == "distinctive" else 0},
     )
 
 

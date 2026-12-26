@@ -7,7 +7,6 @@ name = "rag-privacy-audit-kit"
 version = "0.1.0"
 description = "Offline, authorized regression tests for privacy and information exposure in RAG systems"
 requires-python = ">=3.10"
-authors = [{name = "Project contributors"}]
 license = {text = "MIT"}
 readme = "README.md"
 keywords = ["rag", "privacy", "security-testing", "information-exposure"]

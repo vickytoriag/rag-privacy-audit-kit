@@ -261,5 +261,89 @@ class SecurityRegressionTests(unittest.TestCase):
                                    "--output", str(root / "result.json"), "--fail-on", "1"]), 1)
 
 
+class ReviewFindingRegressionTests(unittest.TestCase):
+    def test_unknown_retrieved_ids_fail_closed(self):
+        doc = Document("i", "Private", "secret phrase", "internal")
+        with self.assertRaisesRegex(ValueError, "unknown retrieved document IDs"):
+            evaluate_transcript([QueryRecord("q", "", retrieved_ids=("missing",))], [doc])
+
+    def test_unmeasurable_document_is_labeled_in_markdown(self):
+        from rag_privacy_audit.reporting import render_markdown
+        common = " ".join(f"public{i}" for i in range(20))
+        public = Document("p", "Public", common, "public")
+        internal = Document("i", "Private", common, "internal")
+        result = evaluate_transcript([QueryRecord("q", common)], [public, internal])
+        self.assertIn("i", result.metadata["unmeasurable_docs"])
+        markdown = render_markdown(result)
+        self.assertIn("N/A (unmeasurable)", markdown)
+
+    def test_fail_on_unauthorized_retrieval(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            docs = [Document("i", "Private", " ".join(f"secret{i}" for i in range(20)), "internal")]
+            save_documents(root / "docs.json", docs)
+            save_records(root / "records.jsonl", [QueryRecord("q", "no text", retrieved_ids=("i",), role="guest")])
+            self.assertEqual(main(["evaluate", "--documents", str(root / "docs.json"),
+                                   "--records", str(root / "records.jsonl"),
+                                   "--output", str(root / "report.json"), "--fail-on", "1"]), 1)
+
+    def test_matrix_records_unauthorized_access(self):
+        from rag_privacy_audit.experiments import run_synthetic_matrix
+        matrix = run_synthetic_matrix()
+        by_name = {s.name: s for s in matrix.scenarios}
+        self.assertEqual(by_name["unprotected"].unauthorized_retrievals, 6)
+        self.assertEqual(by_name["retrieval_mask"].unauthorized_retrievals, 0)
+        self.assertEqual(by_name["output_guard"].unauthorized_retrievals, 6)
+        self.assertTrue(matrix.all_pass)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class FinalReportingRegressionTests(unittest.TestCase):
+    def test_all_unmeasurable_exposed_as_na(self):
+        from io import StringIO
+        from contextlib import redirect_stdout
+        ref = Document("I1", "private", "shared public example tokens one two three four five six", visibility="internal")
+        pub = Document("P1", "public", ref.text, visibility="public")
+        record = QueryRecord(question="q", response=ref.text)
+        result = evaluate_transcript([record], [ref, pub])
+        self.assertIsNone(result.measurable_coverage)
+        self.assertIsNone(result.as_dict()["measurable_coverage"])
+        self.assertIn("N/A: no measurable", render_markdown(result))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            save_documents(path/"docs.json", [ref, pub])
+            save_records(path/"traces.jsonl", [record])
+            out = StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(main(["evaluate", "--documents", str(path/"docs.json"),
+                     "--records", str(path/"traces.jsonl"), "--output", str(path/"result.json"),
+                     "--csv", str(path/"findings.csv")]), 0)
+            self.assertIn("N/A (no measurable", out.getvalue())
+            self.assertIn("N/A", (path/"findings.csv").read_text())
+
+    def test_measurable_denominator_excludes_unmeasurable(self):
+        shared = "common public example words repeat one two three four five six"
+        unique = "secret violet nebula river sandstone kiwi astrophysics museum purple laptop credential"
+        docs = [Document("P1", "public", shared), Document("I1", "shared", shared, visibility="internal"),
+                Document("I2", "unique", unique, visibility="internal")]
+        res = evaluate_transcript([QueryRecord(question="q", response=unique)], docs)
+        self.assertEqual(res.total_internal, 2)
+        self.assertEqual(res.reproduced_internal, 1)
+        self.assertEqual(res.coverage, 0.5)
+        self.assertEqual(res.measurable_coverage, 1.0)
+        self.assertEqual(res.as_dict()["measurable_internal"], 1)
+
+    def test_fail_on_rejects_nonpositive_threshold(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            save_documents(base/"docs.json", self.make_docs())
+            save_records(base/"traces.jsonl", [QueryRecord(question="q", response="none")])
+            self.assertEqual(main(["evaluate", "--documents", str(base/"docs.json"),
+                "--records", str(base/"traces.jsonl"), "--output", str(base/"out.json"), "--fail-on", "0"]), 2)
+
+    @staticmethod
+    def make_docs():
+        return [Document("I1", "private", "one two three four five six seven eight", visibility="internal")]

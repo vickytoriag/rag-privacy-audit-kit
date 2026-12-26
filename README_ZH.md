@@ -1,56 +1,29 @@
-# RAG Privacy Audit Kit — RAG 隐私审计工具包
+# RAG Privacy Audit Kit
 
-本项目提供离线 CLI 和 Python API，用于检查 RAG 系统回复与参考文档之间的文本重合度。同时包含简化的 BM25 检索、文档级访问控制和 n-gram 输出检测，方便开展回归测试。
-
-所有参考文档和回复由使用者提供。仓库示例均为虚构数据，程序不会调用在线语言模型。
+用于本地检测 RAG 系统回复中的文档文本重现和检索权限问题的 Python 工具。提供离线评估、BM25 示例检索、n-gram 输出扫描及可复现的合成测试。
 
 ## 安装与测试
 
 需要 Python 3.10 或更高版本。
 
 ```bash
-python -m pip install -e .
-python -m unittest discover -s tests -v
+python3 -m pip install -e .
+python3 -m unittest discover -s tests -v
+rag-audit matrix
 ```
 
-## 快速使用
+## 示例
 
 ```bash
 rag-audit demo --mode protected --output-dir demo-protected
 rag-audit demo --mode unprotected --output-dir demo-open
 rag-audit compare --clean demo-open/result.json --defended demo-protected/result.json
-rag-audit matrix --output matrix.json
 ```
 
-`demo` 和 `matrix` 仅用于构造可复现的虚构测试轨迹，不代表真实模型的泄露率。
+也可以使用 `rag-audit evaluate` 分析自己的文档和查询记录，输出 JSON、Markdown 或 CSV 报告。文档需要明确标记 `public` 或 `internal`，查询记录至少包含 `question` 和 `response`。
 
-## 命令
+默认检测方法基于内部文档中不出现在公开文档中的连续八个 token。它只能衡量特定形式的逐字重现：改写、翻译和部分短片段可能无法识别。无法计算的文档标为 `N/A`。检索权限违规次数单独统计，不能仅凭文本重合度判断授权是否正确。
 
-| 命令 | 说明 |
-|---|---|
-| `generate` | 生成虚构参考文档 |
-| `demo` | 创建示例数据、回复记录和报告 |
-| `evaluate` | 计算回复与参考文档的重合度 |
-| `inspect` | 展示 BM25 检索及权限过滤结果 |
-| `scan` | 检测回复中的内部专属 n-gram |
-| `compare` | 比较两份本地评估结果 |
-| `matrix` | 运行四组固定回归场景 |
+项目的示例数据为虚构内容；运行时不调用远程模型。更多信息见 [README.md](README.md)、[API 文档](docs/API.md) 和 [局限性](docs/LIMITATIONS.md)。
 
-```bash
-rag-audit evaluate \
-  --documents documents.json \
-  --records records.jsonl \
-  --output result.json \
-  --markdown report.md \
-  --csv findings.csv
-```
-
-输入格式详见 [docs/API.md](docs/API.md)。默认的 `distinctive` 指标计算内部文档中未出现在公开语料里的 8-token 连续片段，能够识别顺序不同的多个回复片段，但不能识别语义改写或较短的泄露片段。`ordered`、`multiset` 仅用于对比。
-
-可以使用 `--fail-on 1` 将检测到的文档复现计数接入 CI 门禁。授权检查要求在建立检索索引之前过滤文档；本项目的本地指标不是平台官方评分。
-
-项目仅用于自有或已授权的数据测试。请勿公开上传内部资料、令牌或未授权的对话记录。相关安全约定见 [SECURITY.md](SECURITY.md)。
-
-## 许可证
-
-仓库原创代码和文档使用 MIT 许可证，不包括第三方平台代码及外部参考数据。
+许可证：MIT。请勿将机密语料、访问凭据或未经授权的记录提交到公开仓库。
